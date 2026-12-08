@@ -1,15 +1,11 @@
-﻿using SteamController.Managers;
-using WindowsInput;
-
-namespace SteamController.Devices
+﻿namespace SteamController.Devices
 {
     internal sealed class KeyboardController
     {
-        private readonly InputSimulator simulator = new();
-        private Dictionary<VirtualKeyCode, long> keys = new();
-        private Dictionary<VirtualKeyCode, long> lastKeys = new();
+        private Dictionary<Keys, long> keys = new();
+        private Dictionary<Keys, long> lastKeys = new();
 
-        public bool this[VirtualKeyCode key]
+        public bool this[Keys key]
         {
             set
             {
@@ -28,28 +24,25 @@ namespace SteamController.Devices
         {
             foreach (var key in lastKeys.Keys)
                 if (!keys.ContainsKey(key))
-                    SASManager.SendInput(() => simulator.Keyboard.KeyUp(key));
+                    WindowsInput.Key(key, release: true);
 
             var now = Environment.TickCount64;
             foreach (var (key, repeatAt) in keys)
             {
                 if (!lastKeys.ContainsKey(key))
-                    SASManager.SendInput(() => simulator.Keyboard.KeyDown(key));
+                    WindowsInput.Key(key, release: false);
                 if (repeatAt > now)
                     continue;
 
-                SASManager.SendInput(() => simulator.Keyboard.KeyPress(key));
+                KeyPress(key);
                 keys[key] = now + 45;
             }
         }
 
-        public void KeyPress(VirtualKeyCode key) =>
-            SASManager.SendInput(() => simulator.Keyboard.KeyPress(key));
+        public void KeyPress(Keys key) => WindowsInput.Stroke([], key);
 
-        public void KeyPress(VirtualKeyCode modifier, VirtualKeyCode key) =>
-            SASManager.SendInput(() => simulator.Keyboard.ModifiedKeyStroke(modifier, key));
+        public void KeyPress(Keys modifier, Keys key) => WindowsInput.Stroke([modifier], key);
 
-        public void KeyPress(VirtualKeyCode[] modifiers, VirtualKeyCode key) =>
-            SASManager.SendInput(() => simulator.Keyboard.ModifiedKeyStroke(modifiers, key));
+        public void KeyPress(ReadOnlySpan<Keys> modifiers, Keys key) => WindowsInput.Stroke(modifiers, key);
     }
 }

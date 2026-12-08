@@ -1,6 +1,5 @@
 ﻿using SteamController.Devices;
 using SteamController.Managers;
-using WindowsInput;
 
 namespace SteamController.Profiles.Predefined
 {
@@ -29,38 +28,38 @@ namespace SteamController.Profiles.Predefined
             if (steam.BtnSteam.Hold(GuideHold, GuideShortcut))
             {
                 if (steam.BtnQuickAccess.HoldOnce(GuideHold, GuideShortcut))
-                    keyboard.KeyPress(new[] { VirtualKeyCode.LCONTROL, VirtualKeyCode.SHIFT }, VirtualKeyCode.ESCAPE);
+                    keyboard.KeyPress([Keys.LControlKey, Keys.LShiftKey], Keys.Escape);
                 if (steam.BtnOptions.Pressed())
-                    keyboard.KeyPress(VirtualKeyCode.LWIN, VirtualKeyCode.TAB);
+                    keyboard.KeyPress(Keys.LWin, Keys.Tab);
                 if (steam.BtnMenu.Pressed())
-                    keyboard.KeyPress(VirtualKeyCode.F11);
+                    keyboard.KeyPress(Keys.F11);
                 if (steam.BtnA.Pressed() || steam.BtnDpadRight.Pressed())
-                    keyboard.KeyPress(VirtualKeyCode.RETURN);
+                    keyboard.KeyPress(Keys.Enter);
                 if (steam.BtnB.HoldOnce(CloseHold, GuideShortcut))
-                    keyboard.KeyPress(VirtualKeyCode.LMENU, VirtualKeyCode.F4);
+                    keyboard.KeyPress(Keys.LMenu, Keys.F4);
                 if (steam.BtnX.Pressed())
                     ToggleKeyboard(c);
                 if (steam.BtnR1.Pressed())
-                    keyboard.KeyPress(VirtualKeyCode.LWIN, VirtualKeyCode.SNAPSHOT);
+                    keyboard.KeyPress(Keys.LWin, Keys.Snapshot);
                 if (steam.BtnDpadDown.Pressed())
-                    keyboard.KeyPress(VirtualKeyCode.TAB);
+                    keyboard.KeyPress(Keys.Tab);
                 if (steam.BtnDpadLeft.Pressed())
-                    keyboard.KeyPress(VirtualKeyCode.ESCAPE);
+                    keyboard.KeyPress(Keys.Escape);
                 if (steam.BtnDpadUp.Pressed())
-                    keyboard.KeyPress(new[] { VirtualKeyCode.LCONTROL, VirtualKeyCode.LMENU }, VirtualKeyCode.VK_U);
+                    keyboard.KeyPress([Keys.LControlKey, Keys.LMenu], Keys.U);
                 if (steam.BtnRightStickPress.Pressed())
-                    keyboard.KeyPress(VirtualKeyCode.LWIN, VirtualKeyCode.VK_D);
+                    keyboard.KeyPress(Keys.LWin, Keys.D);
                 return;
             }
 
             c.Mouse.HorizontalScroll(steam.LeftThumbX.GetDeltaValue(20, DeltaValueMode.AbsoluteTime, StickDeadzone));
             c.Mouse.VerticalScroll(steam.LeftThumbY.GetDeltaValue(20, DeltaValueMode.AbsoluteTime, StickDeadzone));
-            keyboard[VirtualKeyCode.LEFT] = steam.BtnDpadLeft;
-            keyboard[VirtualKeyCode.RIGHT] = steam.BtnDpadRight;
-            keyboard[VirtualKeyCode.UP] = steam.BtnDpadUp;
-            keyboard[VirtualKeyCode.DOWN] = steam.BtnDpadDown;
-            keyboard[VirtualKeyCode.RETURN] = steam.BtnA;
-            keyboard[VirtualKeyCode.BACK] = steam.BtnB;
+            keyboard[Keys.Left] = steam.BtnDpadLeft;
+            keyboard[Keys.Right] = steam.BtnDpadRight;
+            keyboard[Keys.Up] = steam.BtnDpadUp;
+            keyboard[Keys.Down] = steam.BtnDpadDown;
+            keyboard[Keys.Enter] = steam.BtnA;
+            keyboard[Keys.Back] = steam.BtnB;
         }
     }
 }

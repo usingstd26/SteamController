@@ -40,6 +40,15 @@
         public readonly SteamAxis RightThumbX = new(0x34);
         public readonly SteamAxis RightThumbY = new(0x36);
 
+        private SteamButton[] gamepadButtons = [];
+
+        public bool TrackpadActive => BtnLPadTouch.Value || BtnRPadTouch.Value || BtnLPadPress.Value || BtnRPadPress.Value;
+
+        public bool GamepadInputStarted(short deadzone) =>
+            gamepadButtons.Any(static button => button.JustPressed()) ||
+            LeftThumbX.BecameActive(deadzone) || RightThumbX.BecameActive(deadzone) ||
+            LeftTrigger.BecameActive(1024) || RightTrigger.BecameActive(1024);
+
         private SteamAction[] InitializeActions()
         {
             LPadX.Touch = LPadY.Touch = BtnLPadTouch;
@@ -53,11 +62,12 @@
             foreach (var axis in axes)
                 axis.Controller = this;
 
-            return [
+            gamepadButtons = [
                 BtnA, BtnB, BtnX, BtnY, BtnL1, BtnR1, BtnL2, BtnR2, BtnL5, BtnOptions, BtnSteam, BtnMenu,
-                BtnDpadDown, BtnDpadLeft, BtnDpadRight, BtnDpadUp, BtnLeftStickPress, BtnRPadTouch, BtnLPadTouch,
-                BtnRPadPress, BtnLPadPress, BtnR5, BtnRightStickPress, BtnR4, BtnL4, BtnQuickAccess, .. axes
+                BtnDpadDown, BtnDpadLeft, BtnDpadRight, BtnDpadUp, BtnLeftStickPress,
+                BtnR5, BtnRightStickPress, BtnR4, BtnL4, BtnQuickAccess
             ];
+            return [.. gamepadButtons, BtnLPadTouch, BtnRPadTouch, BtnLPadPress, BtnRPadPress, .. axes];
         }
     }
 }

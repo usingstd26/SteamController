@@ -75,11 +75,13 @@ namespace SteamController.Devices
 
         public static implicit operator short(SteamAxis axis) => axis.Value;
 
-        private bool OutsideDeadzone(short deadzone)
-        {
-            int other = OtherAxis?.Value ?? 0;
-            return (long)Value * Value + (long)other * other > deadzone * deadzone;
-        }
+        private static bool OutsideDeadzone(int value, int other, short deadzone) =>
+            (long)value * value + (long)other * other > deadzone * deadzone;
+
+        private bool OutsideDeadzone(short deadzone) => OutsideDeadzone(Value, OtherAxis?.Value ?? 0, deadzone);
+
+        public bool BecameActive(short deadzone) =>
+            OutsideDeadzone(deadzone) && !OutsideDeadzone(lastValue, OtherAxis?.lastValue ?? 0, deadzone);
 
         public short GetValue(short deadzone) => OutsideDeadzone(deadzone) ? Value : (short)0;
 

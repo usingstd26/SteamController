@@ -12,42 +12,26 @@
         private long nextMouseUpdate;
         private long nextButtonUpdate;
 
-        private bool UpdateLizardMouse()
+        private void UpdateLizardMouse(HidApi hid)
         {
             var now = Environment.TickCount64;
             if (savedLizardMouse == LizardMouse && now < nextMouseUpdate)
-                return true;
+                return;
 
+            hid.SendFeature(LizardMouse ? [0x8e, 0x00] : [0x87, 0x03, 0x08, 0x07]);
             savedLizardMouse = LizardMouse;
             nextMouseUpdate = now + FirmwareUpdateInterval;
-            return LizardMouse ? SendFeature(0x8e, 0x00) : SendFeature(0x87, 0x03, 0x08, 0x07);
         }
 
-        private bool UpdateLizardButtons()
+        private void UpdateLizardButtons(HidApi hid)
         {
             var now = Environment.TickCount64;
             if (savedLizardButtons == LizardButtons && now < nextButtonUpdate)
-                return true;
+                return;
 
+            hid.SendFeature(LizardButtons ? [0x85, 0x00] : [0x81, 0x00]);
             savedLizardButtons = LizardButtons;
             nextButtonUpdate = now + FirmwareUpdateInterval;
-            return LizardButtons ? SendFeature(0x85, 0x00) : SendFeature(0x81, 0x00);
-        }
-
-        private bool SendFeature(params byte[] command)
-        {
-            // HIDAPI requires a leading zero report ID for unnumbered feature reports.
-            var report = new byte[InputReportSize + 1];
-            command.CopyTo(report, 1);
-            if (HidApi.SendFeature(device, report, (nuint)report.Length) >= 0)
-            {
-                Array.Clear(report);
-                if (HidApi.GetFeature(device, report, (nuint)report.Length) >= 0)
-                    return true;
-            }
-
-            Log.TraceLine("Steam Deck HID: Firmware mapping failed: {0}", HidApi.Error(device));
-            return false;
         }
     }
 }

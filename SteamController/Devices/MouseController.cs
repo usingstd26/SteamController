@@ -1,7 +1,4 @@
-﻿using SteamController.Managers;
-using WindowsInput;
-
-namespace SteamController.Devices
+﻿namespace SteamController.Devices
 {
     internal sealed class MouseController
     {
@@ -12,7 +9,6 @@ namespace SteamController.Devices
             Right = 2
         }
 
-        private readonly InputSimulator simulator = new();
         private Button buttons, lastButtons;
         private double moveX, moveY, scrollX, scrollY;
         private bool moving, scrollingX, scrollingY;
@@ -37,30 +33,20 @@ namespace SteamController.Devices
         {
             var changed = buttons ^ lastButtons;
             if ((changed & Button.Left) != 0)
-            {
-                if ((buttons & Button.Left) != 0)
-                    SASManager.SendInput(() => simulator.Mouse.LeftButtonDown());
-                else
-                    SASManager.SendInput(() => simulator.Mouse.LeftButtonUp());
-            }
+                WindowsInput.Mouse((buttons & Button.Left) != 0 ? WindowsInput.MouseFlags.LeftDown : WindowsInput.MouseFlags.LeftUp);
             if ((changed & Button.Right) != 0)
-            {
-                if ((buttons & Button.Right) != 0)
-                    SASManager.SendInput(() => simulator.Mouse.RightButtonDown());
-                else
-                    SASManager.SendInput(() => simulator.Mouse.RightButtonUp());
-            }
+                WindowsInput.Mouse((buttons & Button.Right) != 0 ? WindowsInput.MouseFlags.RightDown : WindowsInput.MouseFlags.RightUp);
 
             int x = TakeWholeSteps(ref moveX, moving);
             int y = TakeWholeSteps(ref moveY, moving);
             if (x != 0 || y != 0)
-                SASManager.SendInput(() => simulator.Mouse.MoveMouseBy(x, y));
+                WindowsInput.Mouse(WindowsInput.MouseFlags.Move, x, y);
             int horizontal = TakeWholeSteps(ref scrollX, scrollingX);
             int vertical = TakeWholeSteps(ref scrollY, scrollingY);
             if (horizontal != 0)
-                SASManager.SendInput(() => simulator.Mouse.HorizontalScroll(horizontal));
+                WindowsInput.Mouse(WindowsInput.MouseFlags.HorizontalWheel, steps: horizontal);
             if (vertical != 0)
-                SASManager.SendInput(() => simulator.Mouse.VerticalScroll(vertical));
+                WindowsInput.Mouse(WindowsInput.MouseFlags.Wheel, steps: vertical);
         }
 
         private static int TakeWholeSteps(ref double value, bool active)

@@ -1,16 +1,11 @@
 ﻿using System.ComponentModel;
-using Nefarius.ViGEm.Client;
-using Nefarius.ViGEm.Client.Exceptions;
-using Nefarius.ViGEm.Client.Targets;
-using Nefarius.ViGEm.Client.Targets.Xbox360;
 
 namespace SteamController.Devices
 {
     internal sealed class Xbox360Controller
     {
         private const int MinimumButtonPressMs = 100;
-        private ViGEmClient? client;
-        private volatile IXbox360Controller? device;
+        private volatile ViGEmBus? device;
         private bool isConnected;
         private long nextConnectAttempt;
         private bool busNotFound;
@@ -19,6 +14,7 @@ namespace SteamController.Devices
 
         public bool Valid => device is not null;
         public bool Connected { get; set; }
+        internal Xbox360Report Report;
 
         internal void Tick()
         {
@@ -29,18 +25,10 @@ namespace SteamController.Devices
 
             try
             {
-                client = new();
-                var target = client.CreateXbox360Controller();
-                target.AutoSubmitReport = false;
-                device = target;
-                busNotFound = false;
-            }
-            catch (VigemBusNotFoundException)
-            {
-                if (!busNotFound)
+                device = ViGEmBus.Open();
+                if (device is null && !busNotFound)
                     Log.TraceLine("Handheld: ViGEmBus is not installed.");
-                busNotFound = true;
-                Close();
+                busNotFound = device is null;
             }
             catch (Exception e) when (IsDeviceError(e))
             {
@@ -53,26 +41,16 @@ namespace SteamController.Devices
         {
             var target = device;
             device = null;
-            if (isConnected)
-            {
-                try { target?.Disconnect(); }
-                catch (VigemTargetNotPluggedInException) { }
-                catch (Exception e) when (IsDeviceError(e))
-                {
-                    Log.TraceException("Handheld", "Disconnect Xbox controller", e);
-                }
-            }
-
+            target?.Dispose();
             isConnected = false;
-            client?.Dispose();
-            client = null;
+            nextConnectAttempt = Environment.TickCount64 + 1000;
             pressed.Clear();
             lastPressed.Clear();
         }
 
         internal void BeforeUpdate()
         {
-            device?.ResetReport();
+            Report = default;
             (pressed, lastPressed) = (lastPressed, pressed);
             pressed.Clear();
             Connected = false;
@@ -101,10 +79,10 @@ namespace SteamController.Devices
                     foreach (var (button, until) in lastPressed)
                     {
                         if (until > now && pressed.TryAdd(button, until))
-                            target.SetButtonState(button, true);
+                            Report.Buttons |= button;
                     }
 
-                    target.SubmitReport();
+                    target.Submit(Report);
                 }
             }
             catch (Exception e) when (IsDeviceError(e))
@@ -119,31 +97,20 @@ namespace SteamController.Devices
             set
             {
                 if (value)
-                    device?.SetButtonState(button, true);
+                    Report.Buttons |= button;
             }
         }
 
-        public short this[Xbox360Axis axis]
-        {
-            set => device?.SetAxisValue(axis, value);
-        }
-
-        public short this[Xbox360Slider slider]
-        {
-            set => device?.SetSliderValue(slider, (byte)(Math.Clamp(value, (short)0, short.MaxValue) * byte.MaxValue / short.MaxValue));
-        }
+        public static byte ScaleTrigger(short value) => (byte)(Math.Max(value, (short)0) * byte.MaxValue / short.MaxValue);
 
         public void SetButtonWithMinimumPress(Xbox360Button button, bool value)
         {
             if (!value)
                 return;
-            device?.SetButtonState(button, true);
+            Report.Buttons |= button;
             pressed[button] = lastPressed.GetValueOrDefault(button, Environment.TickCount64 + MinimumButtonPressMs);
         }
 
-        private static bool IsDeviceError(Exception e) => e is Win32Exception or VigemAllocFailedException
-            or VigemBusAccessFailedException or VigemBusInvalidHandleException or VigemBusVersionMismatchException
-            or VigemInvalidTargetException or VigemNoFreeSlotException or VigemNotSupportedException
-            or VigemRemovalFailedException or VigemTargetNotPluggedInException or VigemTargetUninitializedException;
+        private static bool IsDeviceError(Exception e) => e is Win32Exception or TimeoutException or InvalidOperationException;
     }
 }

@@ -1,11 +1,10 @@
 ﻿using SteamController.Devices;
-using WindowsInput;
 
 namespace SteamController.Profiles
 {
     internal abstract class Profile
     {
-        protected const short StickDeadzone = 5000;
+        internal const short StickDeadzone = 5000;
         private static readonly TimeSpan OptionsHold = TimeSpan.FromSeconds(1);
         private const string ProfileSwitch = "DesktopHandheldToggle";
 
@@ -25,7 +24,7 @@ namespace SteamController.Profiles
 
         protected static void ToggleKeyboard(Context c)
         {
-            c.Keyboard.KeyPress(new[] { VirtualKeyCode.LCONTROL, VirtualKeyCode.LWIN }, VirtualKeyCode.VK_O);
+            c.Keyboard.KeyPress([Keys.LControlKey, Keys.LWin], Keys.O);
         }
 
         protected static void EmulateScrollOnLPad(Context c)

@@ -1,4 +1,4 @@
-﻿name: Build offline release
+name: Build offline release
 
 on:
   workflow_dispatch:
@@ -8,13 +8,25 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - name: Install the build-time NSIS compiler
-        run: choco install nsis --yes --no-progress
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare build-only inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -m pip install -r .\scripts\requirements-build.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force .\.tmp\driver | Out-Null
+          gh release download v1.22.0 --repo nefarius/ViGEmBus --pattern 'ViGEmBus_1.22.0_x64_x86_arm64.exe' --dir .\.tmp\driver
+          exit $LASTEXITCODE
       - name: Build and package
-        run: .\scripts\build.ps1
+        run: .\scripts\build.ps1 -ViGEmSetup .\.tmp\driver\ViGEmBus_1.22.0_x64_x86_arm64.exe
       - uses: actions/upload-artifact@v4
         with:
           name: SteamDeckController-win-x64

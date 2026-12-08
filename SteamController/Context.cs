@@ -10,6 +10,7 @@ namespace SteamController
         private readonly DesktopProfile desktop = new();
         private readonly HandheldProfile handheld = new();
         private readonly ProfileSwitcher profileSwitcher = new();
+        private readonly HandheldPointer pointer = new();
         private readonly ManualResetEvent stop = new(false);
         private Thread? thread;
         private volatile bool enabled = true;
@@ -69,6 +70,7 @@ namespace SteamController
             }
             finally
             {
+                pointer.Restore();
                 Keyboard.BeforeUpdate();
                 Mouse.BeforeUpdate();
                 Keyboard.Update();
@@ -109,6 +111,11 @@ namespace SteamController
             Steam.LizardButtons = Steam.LizardMouse = !canMap;
             if (Steam.Updated)
                 profile?.Run(this);
+
+            pointer.Update(
+                profile is HandheldProfile && HandheldRequested && Steam.Attached && SASManager.Valid,
+                Steam.Updated && Steam.TrackpadActive,
+                Steam.Updated && Steam.GamepadInputStarted(Profile.StickDeadzone));
         }
 
         public void Dispose()

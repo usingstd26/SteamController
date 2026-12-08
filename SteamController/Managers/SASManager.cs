@@ -12,18 +12,11 @@ namespace SteamController.Managers
             valid = GetCursorPos(out _);
         }
 
-        internal static void SendInput(Action send)
+        internal static void InputBlocked(int error)
         {
-            try
-            {
-                send();
-            }
-            catch (InvalidOperationException e)
-            {
-                if (valid)
-                    Log.TraceException("Windows input", "SendInput", e);
-                valid = false;
-            }
+            if (valid)
+                Log.TraceLine("Windows input: SendInput did not deliver the input (error {0}).", error);
+            valid = false;
         }
 
         [StructLayout(LayoutKind.Sequential)]

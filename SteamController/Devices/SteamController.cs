@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿using System.ComponentModel;
+using System.Diagnostics;
 
 namespace SteamController.Devices
 {
@@ -10,7 +11,7 @@ namespace SteamController.Devices
         private const int InputReportSize = 64;
         private const int MappedReportSize = 0x38;
 
-        private nint device;
+        private HidApi? device;
         private readonly byte[] inputReport = new byte[InputReportSize];
         private readonly SteamAction[] actions;
         private long nextOpenAttempt;
@@ -24,44 +25,46 @@ namespace SteamController.Devices
         }
 
         public bool Updated => updated;
+        public bool Attached => device is not null;
         public double DeltaTime { get; private set; }
 
         internal void BeforeUpdate()
         {
             LizardButtons = LizardMouse = true;
 
-            if (device == 0)
+            try
             {
-                var now = Environment.TickCount64;
-                if (now < nextOpenAttempt)
+                if (device is null)
+                {
+                    var now = Environment.TickCount64;
+                    if (now < nextOpenAttempt)
+                        return;
+                    nextOpenAttempt = now + 1000;
+                    device = HidApi.Open(VendorId, ProductId, InputReportSize);
+                }
+                if (device is null)
                     return;
-                nextOpenAttempt = now + 1000;
-                device = HidApi.Open(VendorId, ProductId);
-                if (device == 0)
-                    return;
-            }
 
-            var size = HidApi.Read(device, inputReport, InputReportSize, ReadTimeout);
-            if (size < 0)
+                var size = device.Read(inputReport, ReadTimeout);
+                if (size < MappedReportSize)
+                {
+                    if (size > 0)
+                        Log.TraceLine("Steam Deck HID: Short input report ({0} bytes).", size);
+
+                    ResetInput();
+                    if (++missedReports >= 10)
+                        Close();
+                    return;
+                }
+
+                ReadReport(inputReport);
+                missedReports = 0;
+            }
+            catch (Win32Exception e)
             {
-                Log.TraceLine("Steam Deck HID: Read failed: {0}", HidApi.Error(device));
+                Log.TraceException("Steam Deck HID", "Read", e);
                 Close();
-                return;
             }
-
-            if (size < MappedReportSize)
-            {
-                if (size > 0)
-                    Log.TraceLine("Steam Deck HID: Short input report ({0} bytes).", size);
-
-                ResetInput();
-                if (++missedReports >= 10)
-                    Close();
-                return;
-            }
-
-            ReadReport(inputReport);
-            missedReports = 0;
         }
 
         private void ReadReport(byte[] report)
@@ -86,17 +89,25 @@ namespace SteamController.Devices
             ResetInput();
             missedReports = 0;
             savedLizardButtons = savedLizardMouse = null;
-            if (device != 0)
-            {
-                HidApi.Close(device);
-                device = 0;
-            }
+            device?.Dispose();
+            device = null;
         }
 
         internal void Update()
         {
-            if (device != 0 && (!UpdateLizardButtons() || !UpdateLizardMouse()))
+            if (device is null)
+                return;
+
+            try
+            {
+                UpdateLizardButtons(device);
+                UpdateLizardMouse(device);
+            }
+            catch (Win32Exception e)
+            {
+                Log.TraceException("Steam Deck HID", "Set firmware mapping", e);
                 Close();
+            }
         }
 
         internal void RestoreFirmwareMapping()

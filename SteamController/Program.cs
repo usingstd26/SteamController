@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using SteamController.Managers;
 
 namespace SteamController
@@ -18,14 +17,6 @@ namespace SteamController
             if (!isFirstInstance)
                 return 0;
 
-            if (!NativeLibrary.TryLoad(Path.Combine(AppContext.BaseDirectory, "hidapi.dll"), out var hidapi))
-            {
-                MessageBox.Show("Could not load hidapi.dll. Keep it next to SteamController.exe and make sure the x64 Microsoft Visual C++ Redistributable is installed.",
-                    Controller.Title, MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return 1;
-            }
-
-            NativeLibrary.Free(hidapi);
             using var controller = new Controller();
             Application.Run(controller);
             return 0;

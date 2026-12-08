@@ -1,0 +1,12 @@
+[submodule "third_party/nsis"]
+	path = third_party/nsis
+	url = https://github.com/NSIS-Dev/nsis.git
+[submodule "third_party/zlib"]
+	path = third_party/zlib
+	url = https://github.com/madler/zlib.git
+[submodule "third_party/ViGEmBus"]
+	path = third_party/ViGEmBus
+	url = https://github.com/nefarius/ViGEmBus.git
+[submodule "third_party/nefcon"]
+	path = third_party/nefcon
+	url = https://github.com/nefarius/nefcon.git

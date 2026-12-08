@@ -1,7 +1,5 @@
-﻿using Nefarius.ViGEm.Client.Targets.Xbox360;
-using SteamController.Devices;
+﻿using SteamController.Devices;
 using SteamController.Managers;
-using WindowsInput;
 
 namespace SteamController.Profiles.Predefined
 {
@@ -51,14 +49,14 @@ namespace SteamController.Profiles.Predefined
             xbox[Xbox360Button.B] = steam.BtnB;
             xbox[Xbox360Button.X] = steam.BtnX;
             xbox[Xbox360Button.Y] = steam.BtnY;
-            xbox[Xbox360Axis.LeftThumbX] = steam.LeftThumbX.GetValue(StickDeadzone);
-            xbox[Xbox360Axis.LeftThumbY] = steam.LeftThumbY.GetValue(StickDeadzone);
-            xbox[Xbox360Axis.RightThumbX] = steam.RightThumbX.GetValue(StickDeadzone);
-            xbox[Xbox360Axis.RightThumbY] = steam.RightThumbY.GetValue(StickDeadzone);
+            xbox.Report.LeftThumbX = steam.LeftThumbX.GetValue(StickDeadzone);
+            xbox.Report.LeftThumbY = steam.LeftThumbY.GetValue(StickDeadzone);
+            xbox.Report.RightThumbX = steam.RightThumbX.GetValue(StickDeadzone);
+            xbox.Report.RightThumbY = steam.RightThumbY.GetValue(StickDeadzone);
             xbox[Xbox360Button.LeftThumb] = steam.BtnLeftStickPress;
             xbox[Xbox360Button.RightThumb] = steam.BtnRightStickPress;
-            xbox[Xbox360Slider.LeftTrigger] = steam.LeftTrigger;
-            xbox[Xbox360Slider.RightTrigger] = steam.RightTrigger;
+            xbox.Report.LeftTrigger = Xbox360Controller.ScaleTrigger(steam.LeftTrigger);
+            xbox.Report.RightTrigger = Xbox360Controller.ScaleTrigger(steam.RightTrigger);
             xbox[Xbox360Button.LeftShoulder] = steam.BtnL1;
             xbox[Xbox360Button.RightShoulder] = steam.BtnR1;
         }
@@ -69,9 +67,9 @@ namespace SteamController.Profiles.Predefined
             var keyboard = c.Keyboard;
 
             if (steam.BtnQuickAccess.JustPressed())
-                keyboard.KeyPress(VirtualKeyCode.LWIN, VirtualKeyCode.VK_G);
+                keyboard.KeyPress(Keys.LWin, Keys.G);
             if (steam.BtnR5.JustPressed())
-                keyboard.KeyPress(VirtualKeyCode.LWIN, VirtualKeyCode.F11);
+                keyboard.KeyPress(Keys.LWin, Keys.F11);
 
             var openTaskView = steam.BtnL5.JustPressed();
             if (steam.BtnL4.Value || steam.BtnR4.Value)
@@ -79,24 +77,24 @@ namespace SteamController.Profiles.Predefined
                 if (RearShortcutPressed(steam.BtnDpadUp))
                     ToggleKeyboard(c);
                 if (RearShortcutPressed(steam.BtnDpadDown))
-                    keyboard.KeyPress(new[] { VirtualKeyCode.LCONTROL, VirtualKeyCode.SHIFT }, VirtualKeyCode.ESCAPE);
+                    keyboard.KeyPress([Keys.LControlKey, Keys.LShiftKey], Keys.Escape);
                 if (RearShortcutPressed(steam.BtnDpadLeft))
-                    keyboard.KeyPress(VirtualKeyCode.LWIN, VirtualKeyCode.VK_D);
+                    keyboard.KeyPress(Keys.LWin, Keys.D);
 
                 openTaskView |= RearShortcutPressed(steam.BtnDpadRight);
 
                 if (RearShortcutPressed(steam.BtnA))
-                    keyboard.KeyPress(new[] { VirtualKeyCode.LWIN, VirtualKeyCode.LMENU }, VirtualKeyCode.SNAPSHOT);
+                    keyboard.KeyPress([Keys.LWin, Keys.LMenu], Keys.Snapshot);
                 if (RearShortcutPressed(steam.BtnB))
-                    keyboard.KeyPress(VirtualKeyCode.LWIN, VirtualKeyCode.VK_N);
+                    keyboard.KeyPress(Keys.LWin, Keys.N);
                 if (RearShortcutPressed(steam.BtnX))
-                    keyboard.KeyPress(VirtualKeyCode.LWIN, VirtualKeyCode.VK_P);
+                    keyboard.KeyPress(Keys.LWin, Keys.P);
                 if (RearShortcutPressed(steam.BtnY))
-                    keyboard.KeyPress(new[] { VirtualKeyCode.LWIN, VirtualKeyCode.LMENU }, VirtualKeyCode.VK_R);
+                    keyboard.KeyPress([Keys.LWin, Keys.LMenu], Keys.R);
             }
 
             if (openTaskView)
-                keyboard.KeyPress(VirtualKeyCode.LWIN, VirtualKeyCode.TAB);
+                keyboard.KeyPress(Keys.LWin, Keys.Tab);
         }
 
         private static bool RearShortcutPressed(SteamButton button) =>
