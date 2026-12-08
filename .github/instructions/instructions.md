@@ -1,0 +1,1 @@
+- Use /.tmp folder as temporary folder, and put temporary files in this folder.

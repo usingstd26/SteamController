@@ -1,271 +1,98 @@
+﻿using SteamController.Managers;
 using WindowsInput;
 
 namespace SteamController.Devices
 {
-    public class MouseController : IDisposable
+    internal sealed class MouseController
     {
-        private struct Accum
+        [Flags]
+        internal enum Button
         {
-            double? last, now;
-
-            public bool Used
-            {
-                get { return now is not null; }
-            }
-
-            public void Tick()
-            {
-                last = now;
-                now = null;
-            }
-
-            public void Add(double delta)
-            {
-                now = (now ?? 0.0) + delta;
-            }
-
-            public int Consume()
-            {
-                double accum = ((now ?? 0.0) + (last ?? 0.0));
-                now = accum - (int)accum;
-                last = null;
-                return (int)accum;
-            }
+            Left = 1,
+            Right = 2
         }
 
-        // TODO: Unsure what it is
-        public const int XButtonID = 0;
-        public const int YButtonID = 1;
-
-        InputSimulator simulator = new InputSimulator();
-
-        HashSet<Button> mouseButtons = new HashSet<Button>();
-        HashSet<Button> lastMouseButtons = new HashSet<Button>();
-
-        Accum movedX, movedY, verticalScroll, horizontalScroll;
-
-        public enum Button
-        {
-            Left,
-            Right,
-            Middle,
-            X,
-            Y
-        }
+        private readonly InputSimulator simulator = new();
+        private Button buttons, lastButtons;
+        private double moveX, moveY, scrollX, scrollY;
+        private bool moving, scrollingX, scrollingY;
 
         public bool this[Button button]
         {
-            get { return mouseButtons.Contains(button); }
             set
             {
                 if (value)
-                    mouseButtons.Add(button);
-            }
-        }
-
-        public Button[] DownButtons
-        {
-            get { return mouseButtons.ToArray(); }
-        }
-
-        internal MouseController()
-        {
-        }
-
-        public void Dispose()
-        {
-        }
-
-        private void Safe(Action action)
-        {
-            try
-            {
-                action();
-
-                Managers.SASManager.Valid = true;
-            }
-            catch (InvalidOperationException)
-            {
-                Managers.SASManager.Valid = false;
+                    buttons |= button;
             }
         }
 
         internal void BeforeUpdate()
         {
-            lastMouseButtons = mouseButtons;
-            mouseButtons = new HashSet<Button>();
-            movedX.Tick();
-            movedY.Tick();
-            verticalScroll.Tick();
-            horizontalScroll.Tick();
+            lastButtons = buttons;
+            buttons = 0;
+            moving = scrollingX = scrollingY = false;
         }
 
         internal void Update()
         {
-            // Mouse Up: it is missing now
-            foreach (var button in lastMouseButtons.Except(mouseButtons))
+            var changed = buttons ^ lastButtons;
+            if ((changed & Button.Left) != 0)
             {
-                switch (button)
-                {
-                    case Button.Left:
-                        Safe(() => simulator.Mouse.LeftButtonUp());
-                        break;
-
-                    case Button.Right:
-                        Safe(() => simulator.Mouse.RightButtonUp());
-                        break;
-
-                    case Button.Middle:
-                        Safe(() => simulator.Mouse.MiddleButtonUp());
-                        break;
-
-                    case Button.X:
-                        Safe(() => simulator.Mouse.XButtonUp(XButtonID));
-                        break;
-
-                    case Button.Y:
-                        Safe(() => simulator.Mouse.XButtonUp(YButtonID));
-                        break;
-                }
+                if ((buttons & Button.Left) != 0)
+                    SASManager.SendInput(() => simulator.Mouse.LeftButtonDown());
+                else
+                    SASManager.SendInput(() => simulator.Mouse.LeftButtonUp());
+            }
+            if ((changed & Button.Right) != 0)
+            {
+                if ((buttons & Button.Right) != 0)
+                    SASManager.SendInput(() => simulator.Mouse.RightButtonDown());
+                else
+                    SASManager.SendInput(() => simulator.Mouse.RightButtonUp());
             }
 
-            // Key Down: new keys being down
-            foreach (var button in mouseButtons.Except(lastMouseButtons))
+            int x = TakeWholeSteps(ref moveX, moving);
+            int y = TakeWholeSteps(ref moveY, moving);
+            if (x != 0 || y != 0)
+                SASManager.SendInput(() => simulator.Mouse.MoveMouseBy(x, y));
+            int horizontal = TakeWholeSteps(ref scrollX, scrollingX);
+            int vertical = TakeWholeSteps(ref scrollY, scrollingY);
+            if (horizontal != 0)
+                SASManager.SendInput(() => simulator.Mouse.HorizontalScroll(horizontal));
+            if (vertical != 0)
+                SASManager.SendInput(() => simulator.Mouse.VerticalScroll(vertical));
+        }
+
+        private static int TakeWholeSteps(ref double value, bool active)
+        {
+            if (!active)
             {
-                switch (button)
-                {
-                    case Button.Left:
-                        Safe(() => simulator.Mouse.LeftButtonDown());
-                        break;
-
-                    case Button.Right:
-                        Safe(() => simulator.Mouse.RightButtonDown());
-                        break;
-
-                    case Button.Middle:
-                        Safe(() => simulator.Mouse.MiddleButtonDown());
-                        break;
-
-                    case Button.X:
-                        Safe(() => simulator.Mouse.XButtonDown(XButtonID));
-                        break;
-
-                    case Button.Y:
-                        Safe(() => simulator.Mouse.XButtonDown(YButtonID));
-                        break;
-                }
+                value = 0;
+                return 0;
             }
 
-            // Move cursor
-            if (movedX.Used || movedY.Used)
-            {
-                int x = movedX.Consume();
-                int y = movedY.Consume();
-                if (x != 0 || y != 0)
-                {
-                    Safe(() => simulator.Mouse.MoveMouseBy(x, y));
-                }
-            }
-
-            // Scroll
-            if (verticalScroll.Used)
-            {
-                int value = verticalScroll.Consume();
-                if (value != 0)
-                {
-                    Safe(() => simulator.Mouse.VerticalScroll(value));
-                }
-            }
-
-            if (horizontalScroll.Used)
-            {
-                int value = horizontalScroll.Consume();
-                if (value != 0)
-                {
-                    Safe(() => simulator.Mouse.HorizontalScroll(value));
-                }
-            }
+            var steps = (int)value;
+            value -= steps;
+            return steps;
         }
 
-        public void MouseClick(Button button)
+        public void MoveBy(double x, double y)
         {
-            switch (button)
-            {
-                case Button.Left:
-                    Safe(() => simulator.Mouse.LeftButtonClick());
-                    break;
-
-                case Button.Right:
-                    Safe(() => simulator.Mouse.RightButtonClick());
-                    break;
-
-                case Button.Middle:
-                    Safe(() => simulator.Mouse.MiddleButtonClick());
-                    break;
-
-                case Button.X:
-                    Safe(() => simulator.Mouse.XButtonClick(XButtonID));
-                    break;
-
-                case Button.Y:
-                    Safe(() => simulator.Mouse.XButtonClick(YButtonID));
-                    break;
-            }
+            moveX += x;
+            moveY += y;
+            moving = true;
         }
 
-        public void MouseDoubleClick(Button button)
+        public void VerticalScroll(double amount)
         {
-            switch (button)
-            {
-                case Button.Left:
-                    Safe(() => simulator.Mouse.LeftButtonDoubleClick());
-                    break;
-
-                case Button.Right:
-                    Safe(() => simulator.Mouse.RightButtonDoubleClick());
-                    break;
-
-                case Button.Middle:
-                    Safe(() => simulator.Mouse.MiddleButtonDoubleClick());
-                    break;
-
-                case Button.X:
-                    Safe(() => simulator.Mouse.XButtonDoubleClick(XButtonID));
-                    break;
-
-                case Button.Y:
-                    Safe(() => simulator.Mouse.XButtonDoubleClick(YButtonID));
-                    break;
-            }
+            scrollY += amount;
+            scrollingY = true;
         }
 
-        public void Overwrite(Button button, bool value)
+        public void HorizontalScroll(double amount)
         {
-            if (value)
-                mouseButtons.Add(button);
-            else
-                mouseButtons.Remove(button);
-        }
-
-        public void MoveBy(double pixelDeltaX, double pixelDeltaY)
-        {
-            movedX.Add(pixelDeltaX);
-            movedY.Add(pixelDeltaY);
-        }
-
-        public void MoveTo(double absoluteX, double absoluteY)
-        {
-            Safe(() => simulator.Mouse.MoveMouseTo(absoluteX, absoluteY));
-        }
-
-        public void VerticalScroll(double scrollAmountInClicks)
-        {
-            verticalScroll.Add(scrollAmountInClicks);
-        }
-
-        public void HorizontalScroll(double scrollAmountInClicks)
-        {
-            horizontalScroll.Add(scrollAmountInClicks);
+            scrollX += amount;
+            scrollingX = true;
         }
     }
 }

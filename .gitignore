@@ -2,10 +2,6 @@ bin/
 obj/
 /.vs/
 *.user
-build-Release/
-build-Debug/
+/dist/
 .vscode/
-scripts/Redist/
-SteamDeckTools_Setup*.exe
-GameProfiles/
-ControllerProfiles/
+.tmp

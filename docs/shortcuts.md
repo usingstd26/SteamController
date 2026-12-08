@@ -1,41 +1,58 @@
-# Steam Controller - Shortcuts
+﻿# Button mappings
 
-| Button                     | Desktop                | X360 (with Rumble)     | DS4 (with Rumble)      | Steam                  | Steam With Shortcuts   |
-|----------------------------|------------------------|------------------------|------------------------|------------------------|------------------------|
-| X360 Controller            | Not connected          | Connected              | Not connected          | Not connected          | Not connected          |
-| DS4 Controller             | Not connected          | Not connected          | Connected              | Not connected          | Not connected          |
-| Gyroscope / Acceloremeter  | Not supported          | Not supported          | Emulated via DS4       | Not supported          | Not supported          |
-| Options (hold for 1s)      | Switch to next profile | Switch to next profile | Switch to next profile | Switch to next profile | Switch to next profile |
-| Options (hold for 2s)      | Toggle desktop mode    | Toggle desktop mode    | Toggle desktop mode    |                        |                        |
-| STEAM + 3 dots             | CTRL + SHIFT + ESCAPE  | CTRL + SHIFT + ESCAPE  | CTRL + SHIFT + ESCAPE  | CTRL + SHIFT + ESCAPE  | CTRL + SHIFT + ESCAPE  |
-| STEAM + Options            | WIN + TAB              | WIN + TAB              | WIN + TAB              | WIN + TAB              | WIN + TAB              |
-| STEAM + Menu               | F11                    | F11                    | F11                    | F11                    | F11                    |
-| STEAM + Right Stick Press  | WIN + D (Desktop)      | WIN + D (Desktop)      | WIN + D (Desktop)      |                        | WIN + D (Desktop)      |
-| STEAM + A                  | RETURN                 | RETURN                 | RETURN                 |                        | RETURN                 |
-| STEAM + B (hold for 1s)    | ALT + F4               | ALT + F4               | ALT + F4               |                        | ALT + F4               |
-| STEAM + B (hold for 3s)    | Kill active process    | Kill active process    | Kill active process    |                        | Kill active process    |
-| STEAM + X                  | Toggle Keyboard        | Toggle Keyboard        | Toggle Keyboard        |                        | Toggle Keyboard        |
-| STEAM + L1                 | Toggle Magnify         | Toggle Magnify         | Toggle Magnify         |                        | Toggle Magnify         |
-| STEAM + R1                 | Screenshot             | Screenshot             | Screenshot             |                        | Screenshot             |
-| STEAM + Left Joystick Up   | Increase Brightness    | Increase Brightness    | Increase Brightness    |                        | Increase Brightness    |
-| STEAM + Left Joystick Down | Decrease Brightness    | Decrease Brightness    | Decrease Brightness    |                        | Decrease Brightness    |
-| STEAM + DPad Right         | RETURN                 | RETURN                 | RETURN                 |                        | RETURN                 |
-| STEAM + DPad Down          | TAB                    | TAB                    | TAB                    |                        | TAB                    |
-| STEAM + DPad Left          | ESCAPE                 | ESCAPE                 | ESCAPE                 |                        | ESCAPE                 |
-| STEAM + DPad Up            | CTRL + ALT + U         | CTRL + ALT + U         | CTRL + ALT + U         |                        | CTRL + ALT + U         |
-| STEAM + Left Pad           | Mouse Scroll           | Mouse Scroll           | Mouse Scroll           |                        | Mouse Scroll           |
-| STEAM + Left Joystick      | Mouse Scroll           | Mouse Scroll           | Mouse Scroll           |                        | Mouse Scroll           |
-| STEAM + Right Joystick     | Mouse Trackpad         | Mouse Trackpad         | Mouse Trackpad         |                        | Mouse Trackpad         |
-| STEAM + Right Pad          | Mouse Move             | Mouse Move             | Mouse Move             |                        | Mouse Move             |
-| STEAM + L2                 | Mouse Right Click      | Mouse Right Click      | Mouse Right Click      |                        | Mouse Right Click      |
-| STEAM + R2                 | Mouse Left Click       | Mouse Left Click       | Mouse Left Click       |                        | Mouse Left Click       |
-| STEAM + Left Pad Press     | Mouse Right Click      | Mouse Right Click      | Mouse Right Click      |                        | Mouse Right Click      |
-| STEAM + Right Pad Press    | Mouse Left Click       | Mouse Left Click       | Mouse Left Click       |                        | Mouse Left Click       |
-| Left Pad                   | Mouse Scroll           | Mouse Scroll           | DS4 Trackpad           |                        |                        |
-| Left Joystick              | Mouse Scroll           |                        | DS4 Trackpad           |                        |                        |
-| Right Joystick             | Mouse Trackpad         |                        |                        |                        |                        |
-| Right Pad                  | Mouse Move             | Mouse Move             |                        |                        |                        |
-| DPad Arrows                | Keyboard Arrows        |                        |                        |                        |                        |
-| A                          | RETURN                 |                        |                        |                        |                        |
-| B                          | BACKSPACE              |                        |                        |                        |                        |
-| Hold L+R Pad Press (0.6.x) |                        | Toggle Mouse Trackpad  |                        |                        |                        |
+## Handheld
+
+| Steam Deck OLED control | Handheld output |
+| --- | --- |
+| A, B, X, Y | Xbox A, B, X, Y |
+| D-pad | Xbox D-pad, including diagonals |
+| Left and right stick movement and clicks | Xbox axes and stick buttons |
+| L1, R1 | Xbox LB, RB |
+| L2, R2 | Analog Xbox LT, RT |
+| View (two overlapping squares) | Xbox View |
+| Options (hamburger) | Tap for Xbox Menu; hold for one second to switch to Desktop |
+| STEAM | Xbox Guide on tap or hold; Windows chooses the action |
+| Quick Access (`...`) | Xbox Game Bar (`Win + G`) |
+| L4, R4 | Ally-style modifiers for the shortcuts below |
+| L5 | Task View (`Win + Tab`) |
+| R5 | Enter or exit Xbox mode (`Win + F11`) |
+| Left trackpad movement / click | Scroll / right mouse button |
+| Right trackpad movement / click | Move pointer / left mouse button |
+| Hold both trackpad clicks for two seconds | Toggle trackpad input |
+
+Hold **either L4 or R4** before pressing the next button. The second button sends a shortcut
+instead of a gamepad press.
+
+| Button | Rear modifier shortcut |
+| --- | --- |
+| D-pad up | Toggle the on-screen keyboard (`Ctrl + Win + O`) |
+| D-pad down | Task Manager (`Ctrl + Shift + Esc`) |
+| D-pad left | Show desktop (`Win + D`) |
+| D-pad right | Task View (`Win + Tab`) |
+| A | Game Bar screenshot (`Win + Alt + Print Screen`) |
+| B | Notifications (`Win + N`) |
+| X | Projection (`Win + P`) |
+| Y | Toggle Game Bar recording (`Win + Alt + R`) |
+
+Some shortcuts depend on Windows or Game Bar settings. Thumbstick touch and motion sensors
+have no Xbox 360 input. The touchscreen, volume buttons, and power button remain under Windows control.
+
+## Desktop
+
+| Steam Deck OLED control | Desktop output |
+| --- | --- |
+| Options (hold for one second) | Switch to Handheld |
+| A / B | Enter / Backspace |
+| D-pad | Arrow keys |
+| Left stick / left trackpad | Scroll |
+| Right stick / right trackpad | Move pointer |
+| L2 or left trackpad click | Right mouse button |
+| R2 or right trackpad click | Left mouse button |
+| STEAM + `...` | Task Manager (`Ctrl + Shift + Esc`) |
+| STEAM + Options / View | Task View (`Win + Tab`) / `F11` |
+| STEAM + A or D-pad right | Enter |
+| STEAM + B (hold for one second) | Close active window (`Alt + F4`) |
+| STEAM + X | Toggle the on-screen keyboard (`Ctrl + Win + O`) |
+| STEAM + R1 | Screenshot (`Win + Print Screen`) |
+| STEAM + D-pad up / down / left | `Ctrl + Alt + U` / Tab / Escape |
+| STEAM + right stick click | Show desktop (`Win + D`) |

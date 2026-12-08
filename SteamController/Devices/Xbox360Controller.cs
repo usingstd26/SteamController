@@ -1,284 +1,149 @@
+﻿using System.ComponentModel;
 using Nefarius.ViGEm.Client;
 using Nefarius.ViGEm.Client.Exceptions;
 using Nefarius.ViGEm.Client.Targets;
 using Nefarius.ViGEm.Client.Targets.Xbox360;
-using static CommonHelpers.Log;
 
 namespace SteamController.Devices
 {
-    public class Xbox360Controller : IDisposable
+    internal sealed class Xbox360Controller
     {
-        public readonly TimeSpan FeedbackTimeout = TimeSpan.FromMilliseconds(1000);
-        public const ushort VendorID = 0x045E;
-        public const ushort ProductID = 0x028E;
-
+        private const int MinimumButtonPressMs = 100;
         private ViGEmClient? client;
-        private IXbox360Controller? device;
+        private volatile IXbox360Controller? device;
         private bool isConnected;
-        private bool submitReport;
-        private Dictionary<Xbox360Button, DateTime> lastPressed = new Dictionary<Xbox360Button, DateTime>();
-        private Dictionary<Xbox360Button, DateTime> pressed = new Dictionary<Xbox360Button, DateTime>();
+        private long nextConnectAttempt;
+        private bool busNotFound;
+        private Dictionary<Xbox360Button, long> lastPressed = new();
+        private Dictionary<Xbox360Button, long> pressed = new();
 
-        public Xbox360Controller()
-        {
-        }
+        public bool Valid => device is not null;
+        public bool Connected { get; set; }
 
-        public void Dispose()
+        internal void Tick()
         {
-            using (client) { }
-        }
-
-        public void Start()
-        {
-        }
-
-        public void Stop()
-        {
-            lock (this) { Fail(); }
-        }
-
-        internal bool Tick()
-        {
-            if (this.device is not null)
-                return true;
+            var now = Environment.TickCount64;
+            if (device is not null || now < nextConnectAttempt)
+                return;
+            nextConnectAttempt = now + 1000;
 
             try
             {
-                var client = new ViGEmClient();
-                var device = client.CreateXbox360Controller();
-                device.AutoSubmitReport = false;
-                device.FeedbackReceived += X360Device_FeedbackReceived;
-                this.device = device;
-                this.client = client;
-                return true;
+                client = new();
+                var target = client.CreateXbox360Controller();
+                target.AutoSubmitReport = false;
+                device = target;
+                busNotFound = false;
             }
             catch (VigemBusNotFoundException)
             {
-                // ViGem is not installed
-                return false;
+                if (!busNotFound)
+                    Log.TraceLine("Handheld: ViGEmBus is not installed.");
+                busNotFound = true;
+                Close();
+            }
+            catch (Exception e) when (IsDeviceError(e))
+            {
+                Log.TraceException("Handheld", "Create Xbox controller", e);
+                Close();
             }
         }
 
-        private void Fail()
+        internal void Close()
         {
-            var client = this.client;
+            var target = device;
+            device = null;
+            if (isConnected)
+            {
+                try { target?.Disconnect(); }
+                catch (VigemTargetNotPluggedInException) { }
+                catch (Exception e) when (IsDeviceError(e))
+                {
+                    Log.TraceException("Handheld", "Disconnect Xbox controller", e);
+                }
+            }
 
-            // unset current device
-            this.isConnected = false;
-            this.client = null;
-            this.device = null;
-
-            try { using (client) { } }
-            catch (Exception) { }
+            isConnected = false;
+            client?.Dispose();
+            client = null;
+            pressed.Clear();
+            lastPressed.Clear();
         }
 
         internal void BeforeUpdate()
         {
             device?.ResetReport();
-
-            if (!isConnected)
-            {
-                FeedbackLargeMotor = null;
-                FeedbackSmallMotor = null;
-                FeedbackReceived = null;
-                LedNumber = 0;
-            }
-
-            lastPressed = pressed;
-            pressed = new Dictionary<Xbox360Button, DateTime>();
-            submitReport = false;
-            Connected = Settings.Default.KeepX360AlwaysConnected;
-        }
-
-        private void SetConnected(bool wantsConnected)
-        {
-            if (wantsConnected == isConnected)
-                return;
-
-            if (wantsConnected)
-            {
-                try
-                {
-                    device?.Connect();
-                    TraceLine("Connected X360 Controller.");
-                }
-                catch (System.ComponentModel.Win32Exception e)
-                {
-                    // This is expected exception (as sometimes device will fail to connect)
-                    // ERROR_SUCCESS, which likely means COM did not succeed
-                    if (e.NativeErrorCode == 0)
-                        DebugException("X360", "ConnectExpected", e);
-                    else
-                        TraceException("X360", "ConnectExpected", e);
-                    Fail();
-                    return;
-                }
-                catch (Exception e)
-                {
-                    TraceException("X360", "Connect", e);
-                    Fail();
-                    return;
-                }
-            }
-            else
-            {
-                try
-                {
-                    device?.Disconnect();
-                    TraceLine("Disconnected X360 Controller.");
-                }
-                catch (VigemTargetNotPluggedInException)
-                {
-                    // everything fine
-                }
-                catch (Exception e)
-                {
-                    TraceException("X360", "Disconnect", e);
-                    Fail();
-                    return;
-                }
-            }
-
-            isConnected = wantsConnected;
-        }
-
-        internal void Beep()
-        {
-            if (Settings.Default.KeepX360AlwaysConnected)
-                return;
-            if (device is null)
-                return;
-
-            lock (this)
-            {
-                // cycle currently connected device
-                SetConnected(!isConnected);
-                Thread.Sleep(100);
-            }
+            (pressed, lastPressed) = (lastPressed, pressed);
+            pressed.Clear();
+            Connected = false;
         }
 
         internal void Update()
         {
-            if (device is not null && Connected != isConnected)
+            var target = device;
+            if (target is null)
+                return;
+
+            try
             {
-                lock (this)
+                if (Connected != isConnected)
                 {
-                    SetConnected(Connected);
+                    if (Connected)
+                        target.Connect();
+                    else
+                        target.Disconnect();
+                    isConnected = Connected;
+                }
+
+                if (isConnected)
+                {
+                    var now = Environment.TickCount64;
+                    foreach (var (button, until) in lastPressed)
+                    {
+                        if (until > now && pressed.TryAdd(button, until))
+                            target.SetButtonState(button, true);
+                    }
+
+                    target.SubmitReport();
                 }
             }
-
-            UpdateMinimumPressedTime();
-
-            if (isConnected && submitReport)
+            catch (Exception e) when (IsDeviceError(e))
             {
-                try
-                {
-                    device?.SubmitReport();
-                }
-                catch (VigemInvalidTargetException)
-                {
-                    // Device was lost
-                    lock (this) { Fail(); }
-                }
-                catch (Exception e)
-                {
-                    TraceException("X360", "SubmitReport", e);
-                }
-            }
-
-            if (FeedbackReceived is not null && FeedbackReceived.Value.Add(FeedbackTimeout) < DateTime.Now)
-            {
-                FeedbackLargeMotor = null;
-                FeedbackSmallMotor = null;
-                FeedbackReceived = null;
-            }
-        }
-
-        private void UpdateMinimumPressedTime()
-        {
-            var now = DateTime.Now;
-
-            foreach (var key in lastPressed)
-            {
-                if (pressed.ContainsKey(key.Key))
-                    continue;
-
-                // until time elapsed, keep setting button state
-                if (key.Value < DateTime.Now)
-                    continue;
-
-                device?.SetButtonState(key.Key, true);
-                pressed.Add(key.Key, key.Value);
-                submitReport = true;
+                Log.TraceException("Handheld", "Update Xbox controller", e);
+                Close();
             }
         }
 
-        public bool Valid
-        {
-            get { return device is not null; }
-        }
-
-        public bool Connected { get; set; }
-        public byte? FeedbackLargeMotor { get; private set; }
-        public byte? FeedbackSmallMotor { get; private set; }
-        public byte LedNumber { get; private set; }
-        public DateTime? FeedbackReceived { get; private set; }
-
-        public bool this[Xbox360Button? button]
+        public bool this[Xbox360Button button]
         {
             set
             {
-                if (value && button is not null)
-                    device?.SetButtonState(button, value);
-                submitReport = true;
+                if (value)
+                    device?.SetButtonState(button, true);
             }
         }
 
         public short this[Xbox360Axis axis]
         {
-            set
-            {
-                device?.SetAxisValue(axis, value);
-                submitReport = true;
-            }
+            set => device?.SetAxisValue(axis, value);
         }
 
         public short this[Xbox360Slider slider]
         {
-            set
-            {
-                // rescale from 0..32767 to 0..255
-                int result = Math.Clamp(value, (short)0, short.MaxValue) * byte.MaxValue / short.MaxValue;
-                device?.SetSliderValue(slider, (byte)result);
-                submitReport = true;
-            }
+            set => device?.SetSliderValue(slider, (byte)(Math.Clamp(value, (short)0, short.MaxValue) * byte.MaxValue / short.MaxValue));
         }
 
-        public void Overwrite(Xbox360Button button, bool value, int minPresTimeMs = 0)
+        public void SetButtonWithMinimumPress(Xbox360Button button, bool value)
         {
-            device?.SetButtonState(button, value);
-            submitReport = true;
-
-            if (value && minPresTimeMs > 0)
-            {
-                if (!lastPressed.TryGetValue(button, out var firstPressed))
-                    firstPressed = DateTime.Now.AddMilliseconds(minPresTimeMs);
-                pressed.Add(button, firstPressed);
-            }
+            if (!value)
+                return;
+            device?.SetButtonState(button, true);
+            pressed[button] = lastPressed.GetValueOrDefault(button, Environment.TickCount64 + MinimumButtonPressMs);
         }
 
-        public void ResetFeedback()
-        {
-            FeedbackReceived = null;
-        }
-
-        private void X360Device_FeedbackReceived(object sender, Xbox360FeedbackReceivedEventArgs e)
-        {
-            FeedbackLargeMotor = e.LargeMotor;
-            FeedbackSmallMotor = e.SmallMotor;
-            LedNumber = e.LedNumber;
-            FeedbackReceived = DateTime.Now;
-        }
+        private static bool IsDeviceError(Exception e) => e is Win32Exception or VigemAllocFailedException
+            or VigemBusAccessFailedException or VigemBusInvalidHandleException or VigemBusVersionMismatchException
+            or VigemInvalidTargetException or VigemNoFreeSlotException or VigemNotSupportedException
+            or VigemRemovalFailedException or VigemTargetNotPluggedInException or VigemTargetUninitializedException;
     }
 }
-

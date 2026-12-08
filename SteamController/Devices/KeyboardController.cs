@@ -1,140 +1,55 @@
+﻿using SteamController.Managers;
 using WindowsInput;
 
 namespace SteamController.Devices
 {
-    public class KeyboardController : IDisposable
+    internal sealed class KeyboardController
     {
-        public static readonly TimeSpan FirstRepeat = TimeSpan.FromMilliseconds(400);
-        public static readonly TimeSpan NextRepeats = TimeSpan.FromMilliseconds(45);
-
-        InputSimulator simulator = new InputSimulator();
-
-        Dictionary<VirtualKeyCode, DateTime> keyCodes = new Dictionary<VirtualKeyCode, DateTime>();
-        Dictionary<VirtualKeyCode, DateTime> lastKeyCodes = new Dictionary<VirtualKeyCode, DateTime>();
-
-        public KeyboardController()
-        {
-        }
-
-        public void Dispose()
-        {
-        }
-
-        public bool this[System.Windows.Forms.Keys key]
-        {
-            get
-            {
-                if (key.HasFlag(System.Windows.Forms.Keys.Shift) && !this[VirtualKeyCode.SHIFT])
-                    return false;
-                if (key.HasFlag(System.Windows.Forms.Keys.Alt) && !this[VirtualKeyCode.MENU])
-                    return false;
-                if (key.HasFlag(System.Windows.Forms.Keys.Control) && !this[VirtualKeyCode.CONTROL])
-                    return false;
-                return this[(VirtualKeyCode)(key & System.Windows.Forms.Keys.KeyCode)];
-            }
-            set
-            {
-                if (value)
-                {
-                    this[VirtualKeyCode.SHIFT] = key.HasFlag(System.Windows.Forms.Keys.Shift);
-                    this[VirtualKeyCode.MENU] = key.HasFlag(System.Windows.Forms.Keys.Alt);
-                    this[VirtualKeyCode.CONTROL] = key.HasFlag(System.Windows.Forms.Keys.Control);
-                    this[(VirtualKeyCode)(key & System.Windows.Forms.Keys.KeyCode)] = true;
-                }
-            }
-        }
+        private readonly InputSimulator simulator = new();
+        private Dictionary<VirtualKeyCode, long> keys = new();
+        private Dictionary<VirtualKeyCode, long> lastKeys = new();
 
         public bool this[VirtualKeyCode key]
         {
-            get { return keyCodes.ContainsKey(key); }
             set
             {
-                if (key == VirtualKeyCode.None)
-                    return;
-
                 if (value)
-                {
-                    if (keyCodes.ContainsKey(key))
-                        return;
-                    if (!lastKeyCodes.TryGetValue(key, out var keyRepeat))
-                        keyRepeat = DateTime.Now.Add(FirstRepeat);
-                    keyCodes.Add(key, keyRepeat);
-                }
+                    keys.TryAdd(key, lastKeys.GetValueOrDefault(key, Environment.TickCount64 + 400));
             }
-        }
-
-        public VirtualKeyCode[] DownKeys
-        {
-            get { return keyCodes.Keys.ToArray(); }
         }
 
         internal void BeforeUpdate()
         {
-            lastKeyCodes = keyCodes;
-            keyCodes = new Dictionary<VirtualKeyCode, DateTime>();
-        }
-
-        private void Safe(Action action)
-        {
-            try
-            {
-                action();
-
-                Managers.SASManager.Valid = true;
-            }
-            catch (InvalidOperationException)
-            {
-                Managers.SASManager.Valid = false;
-            }
+            (keys, lastKeys) = (lastKeys, keys);
+            keys.Clear();
         }
 
         internal void Update()
         {
-            // Key Up: it is missing now
-            foreach (var keyUp in lastKeyCodes.Except(keyCodes))
-            {
-                Safe(() => simulator.Keyboard.KeyUp(keyUp.Key));
-            }
+            foreach (var key in lastKeys.Keys)
+                if (!keys.ContainsKey(key))
+                    SASManager.SendInput(() => simulator.Keyboard.KeyUp(key));
 
-            // Key Down: new keys being down
-            foreach (var keyDown in keyCodes.Except(lastKeyCodes))
+            var now = Environment.TickCount64;
+            foreach (var (key, repeatAt) in keys)
             {
-                Safe(() => simulator.Keyboard.KeyDown(keyDown.Key));
-            }
-
-            // Key Repeats
-            var now = DateTime.Now;
-            foreach (var keyPress in keyCodes)
-            {
-                if (keyPress.Value > now)
+                if (!lastKeys.ContainsKey(key))
+                    SASManager.SendInput(() => simulator.Keyboard.KeyDown(key));
+                if (repeatAt > now)
                     continue;
 
-                Safe(() => simulator.Keyboard.KeyPress(keyPress.Key));
-                keyCodes[keyPress.Key] = DateTime.Now.Add(NextRepeats);
+                SASManager.SendInput(() => simulator.Keyboard.KeyPress(key));
+                keys[key] = now + 45;
             }
         }
 
-        public void Overwrite(VirtualKeyCode key, bool value)
-        {
-            if (value)
-                this[key] = true;
-            else
-                keyCodes.Remove(key);
-        }
+        public void KeyPress(VirtualKeyCode key) =>
+            SASManager.SendInput(() => simulator.Keyboard.KeyPress(key));
 
-        public void KeyPress(params VirtualKeyCode[] keyCodes)
-        {
-            Safe(() => simulator.Keyboard.KeyPress(keyCodes));
-        }
+        public void KeyPress(VirtualKeyCode modifier, VirtualKeyCode key) =>
+            SASManager.SendInput(() => simulator.Keyboard.ModifiedKeyStroke(modifier, key));
 
-        public void KeyPress(VirtualKeyCode modifierKey, params VirtualKeyCode[] keyCodes)
-        {
-            Safe(() => simulator.Keyboard.ModifiedKeyStroke(modifierKey, keyCodes));
-        }
-
-        public void KeyPress(IEnumerable<VirtualKeyCode> modifierKeys, params VirtualKeyCode[] keyCodes)
-        {
-            Safe(() => simulator.Keyboard.ModifiedKeyStroke(modifierKeys, keyCodes));
-        }
+        public void KeyPress(VirtualKeyCode[] modifiers, VirtualKeyCode key) =>
+            SASManager.SendInput(() => simulator.Keyboard.ModifiedKeyStroke(modifiers, key));
     }
 }

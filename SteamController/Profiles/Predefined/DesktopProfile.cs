@@ -1,99 +1,66 @@
+﻿using SteamController.Devices;
+using SteamController.Managers;
 using WindowsInput;
 
 namespace SteamController.Profiles.Predefined
 {
-    public sealed class DesktopProfile : Default.BackPanelShortcutsProfile
+    internal sealed class DesktopProfile : Profile
     {
-        private const String Consumed = "DesktopProfileOwner";
+        private const string GuideShortcut = "DesktopGuideShortcut";
+        private static readonly TimeSpan GuideHold = TimeSpan.FromMilliseconds(200);
+        private static readonly TimeSpan CloseHold = TimeSpan.FromSeconds(1);
 
-        public DesktopProfile()
+        public override string FullName => "Desktop";
+        public override Icon Icon => Resources.Desktop;
+
+        public override void Run(Context c)
         {
-            IsDesktop = true;
-        }
+            if (SwitchProfileOnOptionsHold(c) || !SASManager.Valid)
+                return;
 
-        public override System.Drawing.Icon Icon
-        {
-            get
-            {
-                if (CommonHelpers.WindowsDarkMode.IsDarkModeEnabled)
-                    return Resources.monitor_white;
-                else
-                    return Resources.monitor;
-            }
-        }
-
-        internal override ProfilesSettings.BackPanelSettings BackPanelSettings
-        {
-            get { return ProfilesSettings.DesktopPanelSettings.Default; }
-        }
-
-        public override bool Selected(Context context)
-        {
-            return context.Enabled;
-        }
-
-        public override Status Run(Context c)
-        {
-            if (base.Run(c).IsDone)
-            {
-                return Status.Done;
-            }
-
-            if (!c.KeyboardMouseValid)
-            {
-                // Failed to acquire secure context
-                // Enable emergency Lizard
-                c.Steam.LizardButtons = true;
-                c.Steam.LizardMouse = true;
-            }
-            else
-            {
-                c.Steam.LizardButtons = SettingsDebug.Default.LizardButtons;
-                c.Steam.LizardMouse = SettingsDebug.Default.LizardMouse;
-            }
-
+            var steam = c.Steam;
+            var keyboard = c.Keyboard;
             EmulateScrollOnLPad(c);
-            EmulateScrollOnLStick(c);
-            EmulateMouseOnRPad(c);
-            EmulateMouseOnRStick(c);
-            EmulateDPadArrows(c);
+            EmulateMouseOnRPad(c, useButtonTriggers: true);
+            c.Mouse.MoveBy(
+                steam.RightThumbX.GetDeltaValue(1200, DeltaValueMode.AbsoluteTime, StickDeadzone),
+                -steam.RightThumbY.GetDeltaValue(1200, DeltaValueMode.AbsoluteTime, StickDeadzone));
 
-            c.Keyboard[VirtualKeyCode.RETURN] = c.Steam.BtnA;
-            c.Keyboard[VirtualKeyCode.BACK] = c.Steam.BtnB;
-
-            return Status.Continue;
-        }
-
-        private void EmulateScrollOnLStick(Context c)
-        {
-            if (c.Steam.LeftThumbX)
+            if (steam.BtnSteam.Hold(GuideHold, GuideShortcut))
             {
-                c.Mouse.HorizontalScroll(
-                    c.Steam.LeftThumbX.GetDeltaValue(
-                        Context.ThumbToWhellSensitivity,
-                        Devices.DeltaValueMode.AbsoluteTime,
-                        Settings.Default.DesktopJoystickDeadzone
-                    )
-                );
+                if (steam.BtnQuickAccess.HoldOnce(GuideHold, GuideShortcut))
+                    keyboard.KeyPress(new[] { VirtualKeyCode.LCONTROL, VirtualKeyCode.SHIFT }, VirtualKeyCode.ESCAPE);
+                if (steam.BtnOptions.Pressed())
+                    keyboard.KeyPress(VirtualKeyCode.LWIN, VirtualKeyCode.TAB);
+                if (steam.BtnMenu.Pressed())
+                    keyboard.KeyPress(VirtualKeyCode.F11);
+                if (steam.BtnA.Pressed() || steam.BtnDpadRight.Pressed())
+                    keyboard.KeyPress(VirtualKeyCode.RETURN);
+                if (steam.BtnB.HoldOnce(CloseHold, GuideShortcut))
+                    keyboard.KeyPress(VirtualKeyCode.LMENU, VirtualKeyCode.F4);
+                if (steam.BtnX.Pressed())
+                    ToggleKeyboard(c);
+                if (steam.BtnR1.Pressed())
+                    keyboard.KeyPress(VirtualKeyCode.LWIN, VirtualKeyCode.SNAPSHOT);
+                if (steam.BtnDpadDown.Pressed())
+                    keyboard.KeyPress(VirtualKeyCode.TAB);
+                if (steam.BtnDpadLeft.Pressed())
+                    keyboard.KeyPress(VirtualKeyCode.ESCAPE);
+                if (steam.BtnDpadUp.Pressed())
+                    keyboard.KeyPress(new[] { VirtualKeyCode.LCONTROL, VirtualKeyCode.LMENU }, VirtualKeyCode.VK_U);
+                if (steam.BtnRightStickPress.Pressed())
+                    keyboard.KeyPress(VirtualKeyCode.LWIN, VirtualKeyCode.VK_D);
+                return;
             }
-            if (c.Steam.LeftThumbY)
-            {
-                c.Mouse.VerticalScroll(
-                    c.Steam.LeftThumbY.GetDeltaValue(
-                        Context.ThumbToWhellSensitivity * (double)Settings.Default.ScrollDirection,
-                        Devices.DeltaValueMode.AbsoluteTime,
-                        Settings.Default.DesktopJoystickDeadzone
-                    )
-                );
-            }
-        }
 
-        private void EmulateDPadArrows(Context c)
-        {
-            c.Keyboard[VirtualKeyCode.LEFT] = c.Steam.BtnDpadLeft;
-            c.Keyboard[VirtualKeyCode.RIGHT] = c.Steam.BtnDpadRight;
-            c.Keyboard[VirtualKeyCode.UP] = c.Steam.BtnDpadUp;
-            c.Keyboard[VirtualKeyCode.DOWN] = c.Steam.BtnDpadDown;
+            c.Mouse.HorizontalScroll(steam.LeftThumbX.GetDeltaValue(20, DeltaValueMode.AbsoluteTime, StickDeadzone));
+            c.Mouse.VerticalScroll(steam.LeftThumbY.GetDeltaValue(20, DeltaValueMode.AbsoluteTime, StickDeadzone));
+            keyboard[VirtualKeyCode.LEFT] = steam.BtnDpadLeft;
+            keyboard[VirtualKeyCode.RIGHT] = steam.BtnDpadRight;
+            keyboard[VirtualKeyCode.UP] = steam.BtnDpadUp;
+            keyboard[VirtualKeyCode.DOWN] = steam.BtnDpadDown;
+            keyboard[VirtualKeyCode.RETURN] = steam.BtnA;
+            keyboard[VirtualKeyCode.BACK] = steam.BtnB;
         }
     }
 }

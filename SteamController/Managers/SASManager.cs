@@ -1,16 +1,29 @@
-using System.Diagnostics;
 using System.Runtime.InteropServices;
-using SteamController.Helpers;
 
 namespace SteamController.Managers
 {
-    public sealed class SASManager : Manager
+    internal static class SASManager
     {
-        internal static bool Valid { get; set; }
+        private static volatile bool valid;
+        internal static bool Valid => valid;
 
-        public override void Tick(Context context)
+        public static void Tick()
         {
-            Valid = GetCursorPos(out var _);
+            valid = GetCursorPos(out _);
+        }
+
+        internal static void SendInput(Action send)
+        {
+            try
+            {
+                send();
+            }
+            catch (InvalidOperationException e)
+            {
+                if (valid)
+                    Log.TraceException("Windows input", "SendInput", e);
+                valid = false;
+            }
         }
 
         [StructLayout(LayoutKind.Sequential)]
@@ -20,6 +33,7 @@ namespace SteamController.Managers
         }
 
         [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool GetCursorPos(out POINT lpPoint);
     }
 }

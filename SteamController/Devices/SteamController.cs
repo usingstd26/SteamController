@@ -1,133 +1,111 @@
-using System.Diagnostics;
-using static CommonHelpers.Log;
+﻿using System.Diagnostics;
 
 namespace SteamController.Devices
 {
-    public partial class SteamController : IDisposable
+    internal sealed partial class SteamController : IDisposable
     {
-        public const ushort VendorID = 0x28DE;
-        public const ushort ProductID = 0x1205;
+        private const ushort VendorId = 0x28de;
+        private const ushort ProductId = 0x1205;
         private const int ReadTimeout = 50;
-        public const int MaxFailures = 10;
+        private const int InputReportSize = 64;
+        private const int MappedReportSize = 0x38;
 
-        private hidapi.HidDevice neptuneDevice;
-        private Stopwatch stopwatch = new Stopwatch();
-        private TimeSpan? lastUpdate;
-        private int failures;
-        public long ElapsedMilliseconds { get => stopwatch.ElapsedMilliseconds; }
+        private nint device;
+        private readonly byte[] inputReport = new byte[InputReportSize];
+        private readonly SteamAction[] actions;
+        private long nextOpenAttempt;
+        private long lastReportTime = Stopwatch.GetTimestamp();
+        private int missedReports;
+        private volatile bool updated;
+
+        public SteamController()
+        {
+            actions = InitializeActions();
+        }
+
+        public bool Updated => updated;
         public double DeltaTime { get; private set; }
-
-        internal SteamController()
-        {
-            InitializeButtons();
-            InitializeActions();
-
-            OpenDevice();
-
-            stopwatch.Start();
-        }
-
-        ~SteamController()
-        {
-            Dispose();
-        }
-
-        public void Dispose()
-        {
-            GC.SuppressFinalize(this);
-            using (neptuneDevice) { }
-        }
-
-        public bool Updated { get; private set; }
-
-        private void OpenDevice()
-        {
-            using (neptuneDevice) { }
-            neptuneDevice = new hidapi.HidDevice(VendorID, ProductID, 64);
-            neptuneDevice.OpenDevice();
-        }
-
-        internal void Fail(bool immediately = false)
-        {
-            foreach (var action in AllActions)
-                action.Reset();
-
-            // Try to re-open every MaxFailures
-            failures++;
-            if (failures % MaxFailures == 0 || immediately)
-            {
-                OpenDevice();
-                failures = 0;
-            }
-        }
-
-        private void BeforeUpdate(byte[] buffer)
-        {
-            foreach (var action in AllActions)
-                action.BeforeUpdate(buffer);
-        }
 
         internal void BeforeUpdate()
         {
-            var ts = stopwatch.Elapsed;
-            DeltaTime = lastUpdate is not null ? (ts - lastUpdate.Value).TotalSeconds : 0.0;
-            DeltaTime = Math.Min(DeltaTime, 0.1); // max update is 100ms
-            lastUpdate = ts;
+            LizardButtons = LizardMouse = true;
 
-            LizardButtons = true;
-            LizardMouse = true;
-
-            try
+            if (device == 0)
             {
-                byte[] data = neptuneDevice.Read(ReadTimeout);
-                if (data == null)
-                {
-                    Fail();
-                    Updated = false;
+                var now = Environment.TickCount64;
+                if (now < nextOpenAttempt)
                     return;
-                }
+                nextOpenAttempt = now + 1000;
+                device = HidApi.Open(VendorId, ProductId);
+                if (device == 0)
+                    return;
+            }
 
-                BeforeUpdate(data);
-                Updated = true;
-            }
-            catch (hidapi.HidDeviceInvalidException)
+            var size = HidApi.Read(device, inputReport, InputReportSize, ReadTimeout);
+            if (size < 0)
             {
-                // Steam might disconnect device
-                Fail();
-                Updated = false;
+                Log.TraceLine("Steam Deck HID: Read failed: {0}", HidApi.Error(device));
+                Close();
+                return;
             }
-            catch (Exception e)
+
+            if (size < MappedReportSize)
             {
-                TraceException("STEAM", "BeforeUpdate", e);
-                Fail();
-                Updated = false;
+                if (size > 0)
+                    Log.TraceLine("Steam Deck HID: Short input report ({0} bytes).", size);
+
+                ResetInput();
+                if (++missedReports >= 10)
+                    Close();
+                return;
+            }
+
+            ReadReport(inputReport);
+            missedReports = 0;
+        }
+
+        private void ReadReport(byte[] report)
+        {
+            var now = Stopwatch.GetTimestamp();
+            DeltaTime = Math.Min(Stopwatch.GetElapsedTime(lastReportTime, now).TotalSeconds, 0.1);
+            lastReportTime = now;
+            foreach (var action in actions)
+                action.Read(report);
+            updated = true;
+        }
+
+        private void ResetInput()
+        {
+            updated = false;
+            foreach (var action in actions)
+                action.Reset();
+        }
+
+        private void Close()
+        {
+            ResetInput();
+            missedReports = 0;
+            savedLizardButtons = savedLizardMouse = null;
+            if (device != 0)
+            {
+                HidApi.Close(device);
+                device = 0;
             }
         }
 
         internal void Update()
         {
-            foreach (var action in AllActions)
-                action.Update();
-
-            try
-            {
-                UpdateLizardButtons();
-                UpdateLizardMouse();
-            }
-            catch (hidapi.HidDeviceInvalidException)
-            {
-                // Steam might disconnect device
-                Fail();
-            }
-            catch (Exception e)
-            {
-                // Steam have disconnected device, which triggered exception
-                if (e.Message == "Could not send report to hid device. Error: -1")
-                    DebugException("STEAM", "Update", e);
-                else
-                    TraceException("STEAM", "Update", e);
-                Fail();
-            }
+            if (device != 0 && (!UpdateLizardButtons() || !UpdateLizardMouse()))
+                Close();
         }
+
+        internal void RestoreFirmwareMapping()
+        {
+            LizardButtons = LizardMouse = true;
+            Update();
+            Close();
+        }
+
+        public void Dispose() => Close();
     }
 }

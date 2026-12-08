@@ -1,26 +1,9 @@
-Creative Commons Attribution-NonCommercial-ShareAlike (CC-BY-NC-SA)
-http://creativecommons.org/licenses/by-nc-sa/4.0/
+﻿# Steam Deck Controller license
 
-By running this project you agree to the following licenses and policies:
+Based on Steam Deck Tools by Kamil Trzciński and contributors.
 
-This project might connect to remote server and share the following information unless it is disabled by creation of the `DisableCheckForUpdates.txt` in the root folder of the project:
-- During updates checking it might share version, type of installation and installation time of the application
-- Exceptions raised by the application might be logged using Sentry.io: this includes OS version, exception message, application version, stack trace and loaded libraries
+The project's own code and assets are licensed under
+[Creative Commons Attribution-NonCommercial-ShareAlike 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 
-This project requires the following dependencies:
-- Microsoft Visual C++ Redistributable - https://aka.ms/vs/17/release/vc_redist.x64.exe
-- .NET Desktop Runtime 6.0 - https://dotnet.microsoft.com/en-us/download/dotnet/thank-you/runtime-desktop-6.0.11-windows-x64-installer
-- Rivatuner Statistics Server - https://www.guru3d.com/files-details/rtss-rivatuner-statistics-server-download.html
-- ViGEmBus - https://github.com/ViGEm/ViGEmBus/releases
-
-This project uses the following components:
-
-- https://github.com/mKenfenheuer/hidapi.net/
-- https://github.com/mKenfenheuer/neptune-hidapi.net/blob/main/Hid/HidEnums.cs
-- https://stackoverflow.com/a/65412682
-- https://stackoverflow.com/questions/50623154/c-sharp-wpf-windows-10-1803-touchkeyboard-unreliable-issue-prism-clickonce
-- https://stackoverflow.com/questions/4013622/adjust-screen-brightness-using-c-sharp
-- Copyright (C) LibreHardwareMonitor and Contributors.
-- http://stackoverflow.com/questions/14306048/controling-volume-mixer
-- https://stackoverflow.com/questions/22903429/c-sharp-not-supported
-- https://stackoverflow.com/a/45548823
+Dependencies retain their own licenses. See [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)
+and the .NET runtime license files in the release's `Notices` folder.
