@@ -10,6 +10,7 @@ namespace SteamController.Devices
         private const int ReadTimeout = 50;
         private const int InputReportSize = 64;
         private const int MappedReportSize = 0x38;
+        private const int FirmwareUpdateInterval = 250;
 
         private HidApi? device;
         private readonly byte[] inputReport = new byte[InputReportSize];
@@ -18,6 +19,8 @@ namespace SteamController.Devices
         private long lastReportTime = Stopwatch.GetTimestamp();
         private int missedReports;
         private volatile bool updated;
+        private bool? savedFirmwareMapping;
+        private long nextButtonUpdate, nextMouseUpdate;
 
         public SteamController()
         {
@@ -27,10 +30,11 @@ namespace SteamController.Devices
         public bool Updated => updated;
         public bool Attached => device is not null;
         public double DeltaTime { get; private set; }
+        public bool FirmwareMappingEnabled { get; set; } = true;
 
         internal void BeforeUpdate()
         {
-            LizardButtons = LizardMouse = true;
+            FirmwareMappingEnabled = true;
 
             try
             {
@@ -88,7 +92,7 @@ namespace SteamController.Devices
         {
             ResetInput();
             missedReports = 0;
-            savedLizardButtons = savedLizardMouse = null;
+            savedFirmwareMapping = null;
             device?.Dispose();
             device = null;
         }
@@ -100,8 +104,13 @@ namespace SteamController.Devices
 
             try
             {
-                UpdateLizardButtons(device);
-                UpdateLizardMouse(device);
+                var enabled = FirmwareMappingEnabled;
+                var changed = savedFirmwareMapping != enabled;
+                RefreshFirmwareMapping(device, changed, ref nextButtonUpdate,
+                    enabled ? [0x85, 0x00] : [0x81, 0x00]);
+                RefreshFirmwareMapping(device, changed, ref nextMouseUpdate,
+                    enabled ? [0x8e, 0x00] : [0x87, 0x03, 0x08, 0x07]);
+                savedFirmwareMapping = enabled;
             }
             catch (Win32Exception e)
             {
@@ -110,9 +119,19 @@ namespace SteamController.Devices
             }
         }
 
+        private static void RefreshFirmwareMapping(HidApi device, bool changed, ref long nextUpdate, ReadOnlySpan<byte> command)
+        {
+            var now = Environment.TickCount64;
+            if (!changed && now < nextUpdate)
+                return;
+
+            device.SendFeature(command);
+            nextUpdate = now + FirmwareUpdateInterval;
+        }
+
         internal void RestoreFirmwareMapping()
         {
-            LizardButtons = LizardMouse = true;
+            FirmwareMappingEnabled = true;
             Update();
             Close();
         }

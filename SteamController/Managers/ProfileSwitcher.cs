@@ -38,7 +38,6 @@ namespace SteamController.Managers
         }
 
         [DllImport(GamingExperienceApi, ExactSpelling = true)]
-        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool IsGamingFullScreenExperienceActive();
     }

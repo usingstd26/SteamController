@@ -33,10 +33,7 @@ namespace SteamController.Profiles.Predefined
             if (SASManager.Valid)
             {
                 if (touchpadsEnabled)
-                {
-                    EmulateScrollOnLPad(c);
-                    EmulateMouseOnRPad(c, useButtonTriggers: false);
-                }
+                    MapTrackpads(c, useButtonTriggers: false);
 
                 RunKeyboardShortcuts(c);
             }

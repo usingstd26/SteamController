@@ -108,7 +108,7 @@ namespace SteamController
             var profile = CurrentProfile;
             X360.Connected = profile is HandheldProfile;
             var canMap = X360.Connected || (profile is not null && SASManager.Valid);
-            Steam.LizardButtons = Steam.LizardMouse = !canMap;
+            Steam.FirmwareMappingEnabled = !canMap;
             if (Steam.Updated)
                 profile?.Run(this);
 

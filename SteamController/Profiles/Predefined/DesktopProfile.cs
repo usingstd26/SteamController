@@ -19,8 +19,7 @@ namespace SteamController.Profiles.Predefined
 
             var steam = c.Steam;
             var keyboard = c.Keyboard;
-            EmulateScrollOnLPad(c);
-            EmulateMouseOnRPad(c, useButtonTriggers: true);
+            MapTrackpads(c, useButtonTriggers: true);
             c.Mouse.MoveBy(
                 steam.RightThumbX.GetDeltaValue(1200, DeltaValueMode.AbsoluteTime, StickDeadzone),
                 -steam.RightThumbY.GetDeltaValue(1200, DeltaValueMode.AbsoluteTime, StickDeadzone));

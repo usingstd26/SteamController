@@ -1,4 +1,7 @@
+using System.Runtime.InteropServices;
 using SteamController.Managers;
+
+[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
 
 namespace SteamController
 {

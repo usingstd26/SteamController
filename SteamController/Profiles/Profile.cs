@@ -27,25 +27,21 @@ namespace SteamController.Profiles
             c.Keyboard.KeyPress([Keys.LControlKey, Keys.LWin], Keys.O);
         }
 
-        protected static void EmulateScrollOnLPad(Context c)
+        protected static void MapTrackpads(Context c, bool useButtonTriggers)
         {
-            if (c.Steam.BtnLPadTouch.Value)
+            var steam = c.Steam;
+            var mouse = c.Mouse;
+            if (steam.BtnLPadTouch.Value)
             {
-                c.Mouse.HorizontalScroll(c.Steam.LPadX.GetDeltaValue(4, DeltaValueMode.Delta, 10));
-                c.Mouse.VerticalScroll(c.Steam.LPadY.GetDeltaValue(4, DeltaValueMode.Delta, 10));
+                mouse.HorizontalScroll(steam.LPadX.GetDeltaValue(4, DeltaValueMode.Delta, 10));
+                mouse.VerticalScroll(steam.LPadY.GetDeltaValue(4, DeltaValueMode.Delta, 10));
             }
-        }
 
-        protected static void EmulateMouseOnRPad(Context c, bool useButtonTriggers)
-        {
-            c.Mouse[MouseController.Button.Right] = c.Steam.BtnLPadPress || (useButtonTriggers && c.Steam.BtnL2);
-            c.Mouse[MouseController.Button.Left] = c.Steam.BtnRPadPress || (useButtonTriggers && c.Steam.BtnR2);
-            if (c.Steam.BtnRPadTouch.Value)
-            {
-                c.Mouse.MoveBy(
-                    c.Steam.RPadX.GetDeltaValue(150, DeltaValueMode.Delta, 10),
-                    -c.Steam.RPadY.GetDeltaValue(150, DeltaValueMode.Delta, 10));
-            }
+            mouse[MouseController.Button.Right] = steam.BtnLPadPress || (useButtonTriggers && steam.BtnL2);
+            mouse[MouseController.Button.Left] = steam.BtnRPadPress || (useButtonTriggers && steam.BtnR2);
+            if (steam.BtnRPadTouch.Value)
+                mouse.MoveBy(steam.RPadX.GetDeltaValue(150, DeltaValueMode.Delta, 10),
+                    -steam.RPadY.GetDeltaValue(150, DeltaValueMode.Delta, 10));
         }
     }
 }
